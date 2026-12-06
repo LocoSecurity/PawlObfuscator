@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import random
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
 from ..config import ObfuscationConfig
 from ..ir import KernelImage, Op
@@ -24,16 +24,15 @@ from ..passes.entropy_chain import BASE85_ALPHABET, MOD31, encode_base85_words
 from ..passes.mba_synth import create_lattice_roots, synthesize_lua_int
 
 
-def _lua_byte_literal(raw_bytes: List[int]) -> str:
+_LUA_BYTE_MAP: Tuple[str, ...] = tuple(
+    chr(b) if (32 <= b <= 126 and b not in (34, 92) and not (48 <= b <= 57)) else f"\\{b:03d}"
+    for b in range(256)
+)
+
+
+def _lua_byte_literal(raw_bytes: Iterable[int]) -> str:
     """Encode arbitrary bytes as a universal 3-digit escaped Lua string literal."""
-    parts = ['"']
-    for b in raw_bytes:
-        if 32 <= b <= 126 and b not in (34, 92) and not (48 <= b <= 57):
-            parts.append(chr(b))
-        else:
-            parts.append(f"\\{b:03d}")
-    parts.append('"')
-    return "".join(parts)
+    return '"' + "".join(map(_LUA_BYTE_MAP.__getitem__, raw_bytes)) + '"'
 
 
 class _IdentifierObfuscator:
@@ -193,7 +192,9 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
         obf = _IdentifierObfuscator(rng=sym_rng)
         sym_set = {sym: obf.name(sym) for sym in _RUNTIME_INTERNALS}
     mod31_sym = sym_set.get("_MOD31", "_MOD31")
+    sbox_sym = sym_set.get("_SBOX", "_SBOX")
     compact = config.minify_runtime
+    salt_bias = rng.randrange(10_000_000, 900_000_000) if config.enable_entropy_chaining else 0
 
     lattice_roots = create_lattice_roots(rng) if use_mba else []
     lattice_map = {sym_set.get(name, name): val for name, val, _ in lattice_roots}
@@ -204,7 +205,9 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
             rng,
             enabled=use_mba,
             lattice_map=lattice_map,
+            sbox=image.sbox,
             mod31_name=mod31_sym,
+            sbox_name=sbox_sym,
         )
 
     op_map = image.opcode_map
@@ -249,7 +252,7 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
     for pg in image.mmu_pages:
         pid_expr = mba(int(pg["phys_id"]))
         salt_expr = mba(int(pg["salt"]))
-        blob_lit = _lua_byte_literal(list(pg["enc_bytes"]))  # type: ignore[arg-type]
+        blob_lit = _lua_byte_literal(pg["enc_bytes"])  # type: ignore[arg-type]
         if compact:
             page_entries.append(f"[{pid_expr}]={{{salt_expr},{blob_lit}}}")
         else:
@@ -284,13 +287,14 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
                 payload_lit = "{" + ",".join(str(w) for w in blk.encrypted_words) + "}"
             else:
                 payload_lit = "{ " + ", ".join(str(w) for w in blk.encrypted_words) + " }"
+            masked_salt = (blk.block_salt - salt_bias) & 0x7FFFFFFF
             if compact:
                 block_list.append(
-                    f"[{blk.task_pid}]={{{mba(blk.block_salt)},{payload_lit}}}"
+                    f"[{blk.task_pid}]={{{masked_salt},{payload_lit}}}"
                 )
             else:
                 block_list.append(
-                    f"[{blk.task_pid}] = {{ {mba(blk.block_salt)}, {payload_lit} }}"
+                    f"[{blk.task_pid}] = {{ {masked_salt}, {payload_lit} }}"
                 )
         if compact:
             blocks_lua = "{" + ",".join(block_list) + "}"
@@ -387,7 +391,7 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
       for _i = 1, n do out_buf[_i] = enc_tbl[_i] end
       return out_buf, n
     end
-    local salt = blk[1]
+    local salt = (blk[1] + _SALT_BIAS) % _MOD31
     local s0 = (e_st + ((salt * 131071) % _MOD31)) % _MOD31
     local s1 = (d_st + ((salt * 65537) % _MOD31) + _KS_BIAS) % _MOD31
     local s2 = (e_st + d_st + _SBOX[(salt % 256) + 1] * 65536) % _MOD31
@@ -410,7 +414,7 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
       for _i = 1, n do out_buf[_i] = enc_tbl[_i] end
       return out_buf, n
     end
-    local salt = blk[1]
+    local salt = (blk[1] + _SALT_BIAS) % _MOD31
     local s0 = (e_st + ((salt * 131071) % _MOD31)) % _MOD31
     local s1 = (d_st + ((salt * 65537) % _MOD31) + _KS_BIAS) % _MOD31
     local s2 = (e_st + d_st + _SBOX[(salt % 256) + 1] * 65536) % _MOD31
@@ -503,6 +507,12 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
 
   local _MOD31 = 65536 * 32768
 {lattice_decls}
+  local _sbox_raw = {sbox_lit}
+  local _SBOX = {{}}
+  for _si = 1, 256 do
+    _SBOX[_si] = _byte(_sbox_raw, _si)
+  end
+
   local _ADDR_XOR = {mba(addr_xor)}
   local _MMU_STRIDE = {mba(mmu_stride)}
   local _MMU_MUL_A = {mba(mmu_mul_a)}
@@ -519,6 +529,7 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
   local _KS_MUL2 = {mba(ks_mul2)}
   local _KS_INC2 = {mba(ks_inc2)}
   local _KS_BIAS = {mba(ks_bias)}
+  local _SALT_BIAS = {mba(salt_bias)}
   local _OP_RADIX = {mba(op_radix)}
   local _SETLIST_CRADIX = {mba(setlist_cradix)}
   local _SETLIST_ARADIX = {mba(setlist_aradix)}
@@ -554,12 +565,6 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
       end
       _X4[_xi * 16 + _xj + 1] = _xr
     end
-  end
-
-  local _sbox_raw = {sbox_lit}
-  local _SBOX = {{}}
-  for _si = 1, 256 do
-    _SBOX[_si] = _byte(_sbox_raw, _si)
   end
 
   local function _bxor8(a, b)
@@ -725,14 +730,24 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
     return frame
   end
 
+  local _tlb_last_id = -1
+  local _tlb_last_frame = nil
+
   local function _mmu_read(vaddr, page_secret)
     local raw = vaddr - _ADDR_XOR
     local slot_idx = raw % _MMU_STRIDE
     local phys_id = (raw - slot_idx) / _MMU_STRIDE
+    if phys_id == _tlb_last_id then
+      return _tlb_last_frame[slot_idx]
+    end
     local frame = _tlb_frames[phys_id]
     if not frame then
       if #_tlb_queue >= _TLB_CAP then
         local victim = _remove(_tlb_queue, 1)
+        if victim == _tlb_last_id then
+          _tlb_last_id = -1
+          _tlb_last_frame = nil
+        end
         local old = _tlb_frames[victim]
         if old then
           for _fi = 1, (old.n or 0) do old[_fi] = nil end
@@ -743,6 +758,8 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
       _tlb_frames[phys_id] = frame
       _tlb_queue[#_tlb_queue + 1] = phys_id
     end
+    _tlb_last_id = phys_id
+    _tlb_last_frame = frame
     return frame[slot_idx]
   end
 
@@ -847,10 +864,7 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
 
     while true do
       tick = tick + 1
-      if _ANTI_HOOK and (tick % 256 == 0) and _debug and _debug.gethook and _debug.gethook() ~= nil then
-        _poison_latch = _POISON_KEY
-        E = (E + _POISON_KEY) % _MOD31
-      end
+      E = (E + (((_ANTI_HOOK and (tick % 128 == 0) and _debug and _debug.gethook and _debug.gethook() ~= nil) and _POISON_KEY) or 0)) % _MOD31
 
       local blk = proto[8][task_pid]
       local plain, nwords = _decrypt_block(blk, E, D, plain_buf)
@@ -862,7 +876,7 @@ def emit_pawl_script(image: KernelImage, config: ObfuscationConfig) -> str:
         ip = ip + 3
 
         local raw_op = w0 % _OP_RADIX
-        local op = _ENTROPY_ON and ((raw_op - (E % _OP_RADIX)) % _OP_RADIX) or raw_op
+        local op = _ENTROPY_ON and ((raw_op - ((E + _SBOX[((E + D) % 256) + 1]) % _OP_RADIX)) % _OP_RADIX) or raw_op
         if _ENTROPY_ON then
           local _en = (E + w0 + _SBOX[(D % 256) + 1] * 65536) % _MOD31
           E = (_en * _ENT_MUL1 + _ENT_INC1) % _MOD31
@@ -997,6 +1011,7 @@ _RUNTIME_INTERNALS = [
     "_KS_MUL2",
     "_KS_INC2",
     "_KS_BIAS",
+    "_SALT_BIAS",
     "_OP_RADIX",
     "_SETLIST_CRADIX",
     "_SETLIST_ARADIX",
@@ -1037,6 +1052,8 @@ _RUNTIME_INTERNALS = [
     "_mmu_pages",
     "_tlb_frames",
     "_tlb_queue",
+    "_tlb_last_id",
+    "_tlb_last_frame",
     "_poison_latch",
     "_decode_page",
     "_mmu_read",
