@@ -23,7 +23,7 @@ Traditional encrypted constant pools fail if an attacker statically simulates `_
 In PawlObfuscator:
 1. **Universal String Sharding (`string_shard.py`):** Both string literals (`LOADK`) and global variable/API names (`GETENV`, `SETENV`) are partitioned into shuffled fragments across distinct MMU pages and reassembled dynamically in registers (`GETENV_REG`, `SETENV_REG`).
 2. **Code-Bound Page Key Shares (`page_secret`):** Each sparse physical frame (`phys_id ∈ [100..]`) is encrypted under a **3-lane S-Box Sponge** keystream mixed with a random 31-bit `page_secret` that is **absent from `_mmu_pages`**. Instead, `page_secret` lives inside the encrypted `c` operand of the instructions (`LOADK`, `GETENV`, `SETENV`, `FORPREP`) that reference that page—making static MMU extraction impossible without first breaking Causal Entropy to decrypt the code blocks.
-3. **Keyed 16-Bit Page MAC & Bounded TLB Eviction:** `_decode_page` verifies a `page_secret`-bound 16-bit MAC before parsing records (latching `_poison_latch` on tamper) and uses a ring buffer + localized `_X4` nibble-XOR table (no global `pairs` or `bit32` spy surface).
+3. **Keyed 16-Bit Page MAC & Bounded L0/L1 TLB Eviction:** `_decode_page` verifies a `page_secret`-bound 16-bit MAC before parsing records (latching `_poison_latch` on tamper) and uses an L0 hot-page fast path backed by a ring-buffer TLB + localized `_X4` nibble-XOR table (no global `pairs` or `bit32` spy surface).
 
 ---
 
@@ -32,8 +32,9 @@ In PawlObfuscator:
 Each basic block $B_i$ is assigned an independent random 62-bit entry key pair $(K_{in,E}(B_i), K_{in,D}(B_i))$ and a random `block_salt`.
 Its instructions and its **8-word nonce-filled IPC terminator** (zero `[0, 0, 0]` padding) are encrypted with a **93-bit 3-lane nonlinear S-Box Sponge** with plaintext autokey feedback.
 
-1. **Dynamic Per-Instruction Opcode Rotation:** Before decrypting instruction $k$'s operand decoding, its physical opcode is un-rotated dynamically from the running entropy accumulator:
-   $$\text{op} = \big((w_0 \bmod R) - (E \bmod R)\big) \bmod R$$
+1. **Dual-State Non-Linear S-Box Opcode Rotation:** Before packing instruction $k$, its physical opcode is shifted non-linearly through both coupled Feistel lanes $(E, D)$ and the per-build `_SBOX`:
+   $$\text{shift} = \big(E + S[(E + D) \bmod 256]\big) \bmod R$$
+   $$\text{op} = \big((w_0 \bmod R) - \text{shift}\big) \bmod R$$
 2. **Coupled Feistel State Progression:** Each instruction advances `(E, D)` nonlinearly through the per-build shuffled 256-entry `_SBOX`:
    $$E' = \big((E + w_0 + S[D \bmod 256] \cdot 2^{16}) \cdot m_1 + c_1\big) \bmod 2^{31}$$
    $$D' = \big((D + w_1 + w_2 + S[E' \bmod 256] \cdot 2^8) \cdot m_2 + c_2\big) \bmod 2^{31}$$
@@ -46,11 +47,11 @@ Its instructions and its **8-word nonce-filled IPC terminator** (zero `[0, 0, 0]
 Instead of an `if hooked then error(...) end` check that an attacker can trivially patch:
 - `_env_attest()` accumulates a per-build weighted sum $H_{\text{env}}$ across 17 randomized runtime invariants (native C non-dumpability across localized stdlib primitives, Lua closure `string.dump` verification + `"\x1BL"` header magic, `debug.gethook() == nil`, and anti-`Luau` spoof checks).
 - At compile time, prototypes store masked entry keys $(K_{in,E} - H_{\text{expected}}) \bmod 2^{31}$ and $(K_{in,D} - H_{\text{expected}}) \bmod 2^{31}$, adding `_BOOT_H` cleanly on boot—so any tampered or hooked environment silently diverges without any conditional poison branch.
-- Inside `_kexec`, lightweight periodic `debug.gethook()` polling catches hooks installed mid-execution.
+- Inside `_kexec`, branchless periodic `debug.gethook()` key-folding detects hooks attached mid-execution without introducing an explicit patchable conditional trap branch.
 
 ---
 
-## 5. Variable-Coupled MBA Lattice & Live-Register Opaque Predicates (`kmba` / `micro_split`)
+## 5. S-Box Coupled MBA Lattice & Live-Register Opaque Predicates (`kmba` / `micro_split`)
 
-- **Coupled Lattice (`mba_synth.py`):** Emits runtime lattice roots `_LAT_0..3` and expresses kernel constants in terms of those variables modulo `_MOD31 = 65536 * 32768`, eliminating bare `2147483648` literals and resisting local AST constant folding.
+- **Non-Linear S-Box MBA (`mba_synth.py`):** Emits runtime lattice roots `_LAT_0..3` alongside per-build 256-entry `_SBOX` lookups so kernel constants resist both constant folding and linear SMT/Z3 algebraic simplification, with zero literal `2147483648` giveaways.
 - **Live-Register Opaque Predicates (`micro_split.py`):** Coerces live registers safely via `OP_SAFE_INT` and branches on number-theoretic/MBA identities (`(x*(x+1)) % 2 == 0`, `(x*(x+1)*(x+2)) % 6 == k`, `((x^y) + 2*(x&y)) == x + y`) that static constant propagation cannot fold.
