@@ -5,12 +5,14 @@
   <img src="./assets/banner.svg" width="100%" />
 </picture>
 
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3B82F6?style=flat-square&labelColor=16181D&logo=python&logoColor=white)](https://github.com/LocoSecurity/PawlObfuscator#from-source-via-python-310)
-[![Dependencies Zero](https://img.shields.io/badge/Dependencies-Zero-34D399?style=flat-square&labelColor=16181D)](https://github.com/LocoSecurity/PawlObfuscator/blob/main/pyproject.toml#L28)
-[![Lua 5.1 - 5.4 | LuaJIT | Luau](https://img.shields.io/badge/Lua-5.1%20--%205.4%20%7C%20LuaJIT%20%7C%20Luau-3B82F6?style=flat-square&labelColor=16181D&logo=lua&logoColor=white)](https://github.com/LocoSecurity/PawlObfuscator#how-it-works)
-[![Release v0.2.0](https://img.shields.io/badge/Release-v0.2.0-262A34?style=flat-square&labelColor=16181D)](https://github.com/LocoSecurity/PawlObfuscator/releases/tag/v0.2.0)
-[![Windows PawlObfuscator.exe](https://img.shields.io/badge/Windows-PawlObfuscator.exe-3B82F6?style=flat-square&labelColor=16181D)](https://github.com/LocoSecurity/PawlObfuscator/releases/latest)
-[![License MIT](https://img.shields.io/badge/License-MIT-262A34?style=flat-square&labelColor=16181D)](https://github.com/LocoSecurity/PawlObfuscator/blob/main/LICENSE)
+<p align="center">
+  <a href="https://github.com/LocoSecurity/PawlObfuscator#from-source-via-python-310"><img src="https://img.shields.io/badge/Python-3.10%2B-3B82F6?style=flat-square&labelColor=16181D&logo=python&logoColor=white" alt="Python 3.10+" height="20" /></a>
+  <a href="https://github.com/LocoSecurity/PawlObfuscator/blob/main/pyproject.toml#L28"><img src="https://img.shields.io/badge/Dependencies-Zero-34D399?style=flat-square&labelColor=16181D" alt="Dependencies Zero" height="20" /></a>
+  <a href="https://github.com/LocoSecurity/PawlObfuscator#how-it-works"><img src="https://img.shields.io/badge/Lua-5.1%20--%205.4%20%7C%20LuaJIT%20%7C%20Luau-3B82F6?style=flat-square&labelColor=16181D&logo=lua&logoColor=white" alt="Lua 5.1 - 5.4 | LuaJIT | Luau" height="20" /></a>
+  <a href="https://github.com/LocoSecurity/PawlObfuscator/releases/tag/v0.2.0"><img src="https://img.shields.io/badge/Release-v0.2.0-262A34?style=flat-square&labelColor=16181D" alt="Release v0.2.0" height="20" /></a>
+  <a href="https://github.com/LocoSecurity/PawlObfuscator/releases/latest"><img src="https://img.shields.io/badge/Windows-PawlObfuscator.exe-3B82F6?style=flat-square&labelColor=16181D" alt="Windows PawlObfuscator.exe" height="20" /></a>
+  <a href="https://github.com/LocoSecurity/PawlObfuscator/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-262A34?style=flat-square&labelColor=16181D" alt="License MIT" height="20" /></a>
+</p>
 
 <p>
   <strong>Zero-dependency Lua microkernel obfuscator, compiler inspector, and native Studio workbench.</strong><br />
