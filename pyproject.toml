@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pawlobfuscator"
+version = "0.2.0"
+description = "PawlObfuscator: A Microkernel-Architecture Lua Obfuscator with Coupled Feistel Entropy, Code-Bound MMU Paging, String Sharding, and Desktop Studio UI."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+  { name = "PawlObfuscator Contributors" }
+]
+keywords = ["lua", "obfuscator", "microkernel", "vm", "security", "compiler", "luau", "luajit", "gui"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Lua",
+  "Topic :: Security",
+  "Topic :: Software Development :: Compilers",
+]
+dependencies = []
+
+[project.optional-dependencies]
+build = ["pillow>=10.0", "pyinstaller>=6.0"]
+
+[project.scripts]
+pawlobfuscator = "pawlobfuscator.cli:main"
+pawlobfuscator-ui = "pawlobfuscator.ui:launch_gui"
+
+[tool.setuptools.packages.find]
+include = ["pawlobfuscator*"]
