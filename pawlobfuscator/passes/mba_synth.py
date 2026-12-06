@@ -28,18 +28,38 @@ def synthesize_lua_int(
     *,
     enabled: bool = True,
     lattice_map: Dict[str, int] | None = None,
+    sbox: List[int] | None = None,
     mod31_name: str = "_MOD31",
+    sbox_name: str = "_SBOX",
 ) -> str:
-    """Return a pure-Lua arithmetic/lattice expression evaluating to `value % 2^31`.
+    """Return a pure-Lua nonlinear arithmetic/lattice expression evaluating to `value % 2^31`.
 
-    Uses strictly bounded intermediates (< 2^52) and runtime lattice variables when
-    available, with zero literal `2147483648` appearances.
+    Uses strictly bounded intermediates (< 2^52) with runtime lattice roots and
+    optional 256-entry S-Box lookup permutations to resist linear SMT folding.
     """
     target = value % MOD31
     if not enabled:
         return str(target)
 
     randbits = rng.getrandbits
+    if sbox and lattice_map and randbits(1):
+        names = tuple(lattice_map.keys())
+        n1 = names[randbits(2) % len(names)]
+        v1 = lattice_map[n1]
+        idx1 = randbits(8)
+        idx2 = randbits(8)
+        s1 = sbox[idx1]
+        s2 = sbox[idx2]
+        k1 = 257 + (randbits(14) % 16127)
+        k2 = 257 + (randbits(14) % 16127)
+        m1 = 17 + (randbits(11) % 2031)
+        base = (s1 * k1 + v1 * m1 - s2 * k2) & 0x7FFFFFFF
+        rem = (target - base) & 0x7FFFFFFF
+        return (
+            f"(((({sbox_name}[{idx1 + 1}] * {k1}) + ({n1} * {m1})) "
+            f"- ({sbox_name}[{idx2 + 1}] * {k2}) + {rem}) % {mod31_name})"
+        )
+
     if lattice_map:
         names = tuple(lattice_map.keys())
         style = randbits(2)
