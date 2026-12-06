@@ -5,9 +5,12 @@
   <img src="./assets/banner.svg" width="100%" />
 </picture>
 
-<p align="center">
-  <a href="#from-source-via-python-310"><img src="https://img.shields.io/badge/Python-3.10%2B-3B82F6?style=flat-square&labelColor=16181D&logo=python&logoColor=white" height="20" align="middle" /></a> <a href="#highlights"><img src="https://img.shields.io/badge/Dependencies-Zero-34D399?style=flat-square&labelColor=16181D" height="20" align="middle" /></a> <a href="#how-it-works"><img src="https://img.shields.io/badge/Lua-5.1%20--%205.4%20%7C%20LuaJIT%20%7C%20Luau-3B82F6?style=flat-square&labelColor=16181D&logo=lua&logoColor=white" height="20" align="middle" /></a> <a href="#presets"><img src="https://img.shields.io/badge/Release-v0.2.0-262A34?style=flat-square&labelColor=16181D" height="20" align="middle" /></a> <a href="#quickstart"><img src="https://img.shields.io/badge/Windows-PawlObfuscator.exe-3B82F6?style=flat-square&labelColor=16181D" height="20" align="middle" /></a> <a href="#verification--contributing"><img src="https://img.shields.io/badge/License-MIT-262A34?style=flat-square&labelColor=16181D" height="20" align="middle" /></a>
-</p>
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3B82F6?style=flat-square&labelColor=16181D&logo=python&logoColor=white)](https://github.com/LocoSecurity/PawlObfuscator#from-source-via-python-310)
+[![Dependencies Zero](https://img.shields.io/badge/Dependencies-Zero-34D399?style=flat-square&labelColor=16181D)](https://github.com/LocoSecurity/PawlObfuscator/blob/main/pyproject.toml#L28)
+[![Lua 5.1 - 5.4 | LuaJIT | Luau](https://img.shields.io/badge/Lua-5.1%20--%205.4%20%7C%20LuaJIT%20%7C%20Luau-3B82F6?style=flat-square&labelColor=16181D&logo=lua&logoColor=white)](https://github.com/LocoSecurity/PawlObfuscator#how-it-works)
+[![Release v0.2.0](https://img.shields.io/badge/Release-v0.2.0-262A34?style=flat-square&labelColor=16181D)](https://github.com/LocoSecurity/PawlObfuscator/releases/tag/v0.2.0)
+[![Windows PawlObfuscator.exe](https://img.shields.io/badge/Windows-PawlObfuscator.exe-3B82F6?style=flat-square&labelColor=16181D)](https://github.com/LocoSecurity/PawlObfuscator/releases/latest)
+[![License MIT](https://img.shields.io/badge/License-MIT-262A34?style=flat-square&labelColor=16181D)](https://github.com/LocoSecurity/PawlObfuscator/blob/main/LICENSE)
 
 <p>
   <strong>Zero-dependency Lua microkernel obfuscator, compiler inspector, and native Studio workbench.</strong><br />
@@ -41,14 +44,14 @@
 
 ### Windows Standalone Executables *(No Python Required)*
 
-1. Download **`PawlObfuscator.exe`** *(Desktop Workbench)* or **`PawlObfuscator-CLI.exe`** *(Headless CLI)* from [**GitHub Releases**](https://github.com/<your-username>/PawlObfuscator/releases/latest).
+1. Download **`PawlObfuscator.exe`** *(Desktop Workbench)* or **`PawlObfuscator-CLI.exe`** *(Headless CLI)* from [**GitHub Releases**](https://github.com/LocoSecurity/PawlObfuscator/releases/latest).
 2. Double-click **`PawlObfuscator.exe`**, open or paste any `.lua` script (or pick one from **Samples**), select a protection preset (`Light`, `Balanced`, `Kernel`, `Paranoid`), and click **`▶ Protect Kernel`** (`Ctrl+Enter` / `F5`).
 3. Use **`Batch Folder…`** to obfuscate an entire directory tree of `.lua` scripts in one pass.
 
-### From Source via Python (`3.10+`)
+### From Source via Python 3.10+
 
 ```bash
-git clone https://github.com/<your-username>/PawlObfuscator.git
+git clone https://github.com/LocoSecurity/PawlObfuscator.git
 cd PawlObfuscator
 
 # Install package (zero third-party dependencies for CLI, API, and Studio UI)
@@ -190,7 +193,7 @@ PawlObfuscator/
 │   ├── ui_widgets.py       # Syntax editor, interactive CFG canvas, telemetry tables & dark UI controls
 │   ├── launcher.py         # Smart GUI/CLI binary entry point
 │   ├── lexer.py            # Single-pass Lua 5.1–5.4 tokenizer
-│   ├── parser.py           # Recursive-descent AST builder
+│   ├── parser.py           # Iterative precedence-climbing AST builder
 │   ├── compiler.py         # CFG basic-block & Micro-IR compiler
 │   ├── passes/             # Optimizer, Sharding, Micro-Split, Decoys, MMU, Sponge, MBA
 │   └── runtime/            # Portable Lua 5.1–5.4 / LuaJIT / Luau microkernel emitter
