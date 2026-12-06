@@ -5,13 +5,15 @@
 All encrypted integers in `PawlObfuscator` operate modulo $M = 2^{31} = 2{,}147{,}483{,}648$ with intermediate products strictly bounded below $2^{52} < 2^{53}$ for universal IEEE-754 double and Lua 5.4 integer compatibility.
 
 ### Dynamic Opcode Rotation
-Before packing instruction $k$ under causal state $E$:
+Before packing instruction $k$ under coupled causal state $(E, D)$ and per-build `_SBOX`:
 ```text
-op_rotated = (phys_op + (E % OP_RADIX)) % OP_RADIX
+op_shift   = (E + SBOX[(E + D) & 255]) % OP_RADIX
+op_rotated = (phys_op + op_shift) % OP_RADIX
 ```
 At runtime:
 ```text
-op = ((w0 % OP_RADIX) - (E % OP_RADIX)) % OP_RADIX
+op_shift = (E + SBOX[((E + D) % 256) + 1]) % OP_RADIX
+op       = ((w0 % OP_RADIX) - op_shift) % OP_RADIX
 ```
 
 ### Standard Instructions
