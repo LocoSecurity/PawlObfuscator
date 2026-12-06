@@ -200,7 +200,11 @@ def apply_entropy_chaining(
 
             for inst in blk.instructions:
                 op_phys = opcode_map[int(inst.op)]
-                op_rot = (op_phys + (cur_e % op_radix)) % op_radix if config.enable_entropy_chaining else op_phys
+                if use_entropy:
+                    op_shift = (cur_e + sbox[(cur_e + cur_d) & 255]) % op_radix
+                    op_rot = (op_phys + op_shift) % op_radix
+                else:
+                    op_rot = op_phys
 
                 a, b, c, aux = inst.a, inst.b, inst.c, inst.aux
                 if inst.op in (Op.LOADK, Op.GETENV, Op.SETENV, Op.FORPREP):
