@@ -48,19 +48,20 @@ def _sponge_keystream_bytes(
     mul_b: int,
     inc_b: int,
     bias: int,
-) -> bytes:
+) -> bytearray:
     """3-lane nonlinear S-Box Sponge byte stream coupled to `page_secret`."""
-    s0 = (phys_id * 1103515 + salt * 131071 + bias) % MOD31
-    s1 = (page_secret + phys_id * 65537 + salt) % MOD31
-    s2 = (sbox[phys_id % 256] * 65536 + sbox[page_secret % 256] * 256 + salt) % MOD31
+    sb = sbox
+    s0 = (phys_id * 1103515 + salt * 131071 + bias) & 0x7FFFFFFF
+    s1 = (page_secret + phys_id * 65537 + salt) & 0x7FFFFFFF
+    s2 = ((sb[phys_id & 255] << 16) + (sb[page_secret & 255] << 8) + salt) & 0x7FFFFFFF
 
     out = bytearray(length)
     for i in range(length):
-        s0 = (s0 * mul_a + s1 + sbox[s2 % 256] * 65536 + inc_a) % MOD31
-        s1 = (s1 * mul_b + s2 + sbox[s0 % 256] * 256 + inc_b) % MOD31
-        s2 = (s2 + (s0 >> 16) + sbox[s1 % 256]) % MOD31
-        out[i] = (sbox[(s0 >> 16) & 0xFF] ^ sbox[s1 & 0xFF] ^ (s2 & 0xFF)) & 0xFF
-    return bytes(out)
+        s0 = (s0 * mul_a + s1 + (sb[s2 & 255] << 16) + inc_a) & 0x7FFFFFFF
+        s1 = (s1 * mul_b + s2 + (sb[s0 & 255] << 8) + inc_b) & 0x7FFFFFFF
+        s2 = (s2 + (s0 >> 16) + sb[s1 & 255]) & 0x7FFFFFFF
+        out[i] = (sb[(s0 >> 16) & 0xFF] ^ sb[s1 & 0xFF] ^ s2) & 0xFF
+    return out
 
 
 def build_mmu_pages(
@@ -137,9 +138,9 @@ def build_mmu_pages(
 
         plain_body = struct.pack("<H", len(records)) + b"".join(records)
         # Keyed 16-bit MAC bound to page_secret
-        mac = page_secret % 65536
+        mac = page_secret & 0xFFFF
         for byte_val in plain_body:
-            mac = (mac * 131 + byte_val + 17) % 65536
+            mac = (mac * 131 + byte_val + 17) & 0xFFFF
         plain_blob = plain_body + struct.pack("<H", mac)
 
         ks = _sponge_keystream_bytes(
@@ -154,13 +155,15 @@ def build_mmu_pages(
             inc_b=mmu_inc_b,
             bias=mmu_bias,
         )
-        enc_blob = bytes(a ^ b for a, b in zip(plain_blob, ks))
+        n_blob = len(plain_blob)
+        enc_int = int.from_bytes(plain_blob, "little") ^ int.from_bytes(ks, "little")
+        enc_blob = enc_int.to_bytes(n_blob, "little")
 
         pages_data.append(
             {
                 "phys_id": phys_id,
                 "salt": salt,
-                "enc_bytes": list(enc_blob),
+                "enc_bytes": enc_blob,
             }
         )
 
